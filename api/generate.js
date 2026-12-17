@@ -7,6 +7,19 @@ const compose = (j, ch = []) => {
   const h = (j.hashtags || []).join(' ');
   return h ? d + '\n\n' + h : d;
 };
+// Model kabhi JSON ke aage/peeche extra text likh deta hai: sirf pehla poora {...} object lo
+const parseJSON = text => {
+  const start = text.indexOf('{');
+  let depth = 0, str = false;
+  for (let i = start; start >= 0 && i < text.length; i++) {
+    const c = text[i];
+    if (str) { if (c === '\\') i++; else if (c === '"') str = false; }
+    else if (c === '"') str = true;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return JSON.parse(text.slice(start, i + 1));
+  }
+  throw new Error('AI ka jawab adhoora aaya, dobara Generate karein');
+};
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (!process.env.APP_PASSWORD || req.headers['x-app-password'] !== process.env.APP_PASSWORD) return res.status(401).json({ error: 'Unauthorized' });
@@ -63,7 +76,7 @@ Return ONLY JSON: {"keyword":"","title":"","title_options":[{"angle":"","title":
     for (let i = 0; i < 4; i++) {
       const text = await ask(msgs);
       let out;
-      try { out = JSON.parse(text.replace(/```json|```/g, '').trim()); } catch (e) { if (best) break; throw e; }
+      try { out = parseJSON(text); } catch (e) { if (best) break; throw e; }
       const L = compose(out, chapters).length;
       if (!best || Math.abs(L - mid) < Math.abs(bestLen - mid)) { best = out; bestLen = L; }
       if (L >= cmin && L <= cmax) break;
