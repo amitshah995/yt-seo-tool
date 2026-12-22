@@ -12,7 +12,7 @@ Is guide ke saath poora flow ye hai: **portal.html** se job banao -> **Colab wor
 ## 1. Supabase
 1. Supabase project kholo -> **SQL Editor**.
 2. `supabase/001_clip_jobs.sql` ka poora text paste karke Run.
-3. Phir `supabase/002_brands_channels_posts.sql` Run. (Dono safe hain: dobara run karne par kuch nahi bigadta.)
+3. Phir `supabase/002_brands_channels_posts.sql` Run, phir `supabase/003_caption_style.sql` Run (caption style ke liye). (Teeno safe hain: dobara run karne par kuch nahi bigadta.)
 4. **Settings -> API** se `Project URL` (= `SUPABASE_URL`) aur `service_role` key (= `SUPABASE_SERVICE_KEY`) copy karo. Service key kisi ko mat do, sirf Vercel aur Colab Secrets mein rakho.
 
 Tested: dono SQL files local Postgres 16 par chalayi gayi (do baar), queue functions (claim, lease, stale requeue, max attempts) ka test hua. Supabase ke REST layer par nahi chalayi gayi.

@@ -10,7 +10,7 @@ Portal -> job done dikhe -> user clips ke saath channel + time chunta hai -> POS
 Poster (api/posts.js action=run) -> RPC `claim_next_post` -> Drive se mp4 -> YouTube resumable upload (channel ke refresh token se) -> status uploaded
 
 ## Tables (supabase/001_clip_jobs.sql, 002_brands_channels_posts.sql: already written and tested)
-- `clip_jobs`: id, brand, project, source_path, num_shorts, language, caption_script(roman|native), layout(blurfit|crop), brand_rules, status(queued|processing|done|failed), attempts, worker_id, locked_at, progress, error, output(jsonb), created_at, updated_at
+- `clip_jobs`: id, brand, project, source_path, num_shorts, language, caption_script(roman|native), layout(blurfit|crop), caption_style(hormozi|pill|lime|oneword|clean|default; migration 003), brand_rules, status(queued|processing|done|failed), attempts, worker_id, locked_at, progress, error, output(jsonb), created_at, updated_at
 - `worker_heartbeat`: worker_id, last_seen, info
 - `brands`: id, name(unique), rules, created_at
 - `channels`: id, brand_id, yt_channel_id(unique), title, refresh_token_enc, status(connected|needs_reauth|disabled), created_at, updated_at
@@ -32,7 +32,7 @@ Poster (api/posts.js action=run) -> RPC `claim_next_post` -> Drive se mp4 -> You
 `file` My Drive ke andar relative path hai (wahi `post_queue.drive_path`).
 
 ## API (sab POST JSON, header `x-app-password`, response JSON; errors `{error}` + status code). Helpers: `api/_lib/common.js` (`sb`, `rpc`, `guard`, `fail`)
-- `/api/jobs`: `{action:'create', brand, project?, source_path, num_shorts?, language?, caption_script?, layout?, brand_rules?}` -> `{job}`; if `brand_rules` empty, brand ke `brands.rules` use karo. `{action:'list', limit?, status?}` -> `{jobs}`; `{action:'get', id}` -> `{job}`; `{action:'retry', id}` (failed -> queued, attempts=0); `{action:'cancel', id}` (queued -> failed with error 'cancelled'); `{action:'worker'}` -> `{online: bool, workers:[{worker_id,last_seen,info}]}` (online = last_seen < 2 min)
+- `/api/jobs`: `{action:'create', brand, project?, source_path, num_shorts?, language?, caption_script?, caption_style?, layout?, brand_rules?}` -> `{job}`; if `brand_rules` empty, brand ke `brands.rules` use karo. `{action:'list', limit?, status?}` -> `{jobs}`; `{action:'get', id}` -> `{job}`; `{action:'retry', id}` (failed -> queued, attempts=0); `{action:'cancel', id}` (queued -> failed with error 'cancelled'); `{action:'worker'}` -> `{online: bool, workers:[{worker_id,last_seen,info}]}` (online = last_seen < 2 min)
 - `/api/brands`: `{action:'list'|'upsert'|'delete', ...}`
 - `/api/channels`: `{action:'list'}` -> channels (refresh_token_enc KABHI response mein nahi), `{action:'remove', id}`, `{action:'update', id, brand_id}`. GET `/api/oauth-start?kind=youtube|drive&brand_id=&p=<APP_PASSWORD>` -> Google consent redirect (access_type=offline, prompt=consent); GET `/api/oauth-callback` -> token exchange, encrypt, save, redirect `/portal.html?connected=...`
 - `/api/posts`: `{action:'enqueue', job_id, items:[{clip_name, channel_id, publish_at?, privacy?, title?, description?, tags?}]}` (title/description/tags default `clip_jobs.output.shorts[]` se), `{action:'list', job_id?, status?}`, `{action:'retry', id}`, `{action:'cancel', id}`, `{action:'run', max?}` (due posts upload karta hai; cron/worker/portal button isko call karega)
