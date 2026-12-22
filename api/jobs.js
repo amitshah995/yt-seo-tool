@@ -4,6 +4,7 @@ import { sb, guard } from './_lib/common.js';
 const STATUSES = ['queued', 'processing', 'done', 'failed'];
 const SCRIPTS = ['roman', 'native'];
 const LAYOUTS = ['blurfit', 'crop'];
+const CAPTION_STYLES = ['hormozi', 'pill', 'lime', 'oneword', 'clean', 'default'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ONLINE_MS = 2 * 60 * 1000;
 
@@ -65,6 +66,7 @@ async function create(b) {
     language: 'hi',
     caption_script: oneOf(b.caption_script, SCRIPTS, 'caption_script', 'roman'),
     layout: oneOf(b.layout, LAYOUTS, 'layout', 'blurfit'),
+    caption_style: oneOf(b.caption_style, CAPTION_STYLES, 'caption_style', 'hormozi'),
     brand_rules: str(b.brand_rules, 'brand_rules', { max: 4000, def: '' }),
   };
   if (b.language !== undefined && b.language !== null && b.language !== '') {
