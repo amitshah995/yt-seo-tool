@@ -171,6 +171,8 @@ export class FakeGoogle {
     this.delayMs = 0;
     this.tokenCalls = [];
     this.videoSeq = 0;
+    this.driveOnly = new Set();  // access tokens that only carry Drive scopes
+    this.ytOnly = new Set();     // access tokens that only carry YouTube scopes
   }
   addFile(pathStr, data) {
     const parts = pathStr.split('/'); let parent = 'root';
@@ -198,6 +200,9 @@ export class FakeGoogle {
     }
     if (u.host === 'upload.test') return this.session(method, u, opts, h, json);
     const tok = (h.authorization || '').replace('Bearer ', '');
+    const noScope = () => json(403, { error: { message: 'Request had insufficient authentication scopes.', errors: [{ reason: 'insufficientPermissions' }] } });
+    if (u.pathname.startsWith('/drive/') && this.ytOnly.has(tok)) return noScope();
+    if ((u.pathname.startsWith('/youtube/') || u.pathname.startsWith('/upload/youtube/')) && this.driveOnly.has(tok)) return noScope();
     if (u.pathname === '/youtube/v3/channels') {
       const c = this.channelOf[tok]; return json(200, { items: c ? [{ id: c.id, snippet: { title: c.title } }] : [] });
     }

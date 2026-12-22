@@ -131,6 +131,18 @@ test('run: resumable upload with 503 + partial chunk resume, bytes arrive intact
   assert.equal(g.plan.length, 0, 'poora plan consume hona chahiye');
 });
 
+test('run: Drive aur YouTube tokens alag-alag scope ke hain: Drive padhne par Drive token, upload par YouTube token (regression)', async () => {
+  g.driveOnly.add('AT-D'); // drive token ke paas YouTube scope nahi
+  g.ytOnly.add('AT-A');    // channel token ke paas Drive scope nahi
+  await enq([{ clip_name: 'short_01', channel_id: chA }]);
+  const r = await call(posts, { body: { action: 'run' } });
+  assert.equal(r.statusCode, 200, JSON.stringify(r.body));
+  assert.equal(r.body.uploaded.length, 1, JSON.stringify(r.body));
+  assert.ok(g.sessions.s1.got.equals(src));
+  assert.equal(g.sessions.s1.token, 'AT-A');
+  assert.equal(rows()[0].status, 'uploaded');
+});
+
 test('run: response lost after full upload -> status query returns 200 with id (no double upload)', async () => {
   await enq([{ clip_name: 'short_01', channel_id: chA }]);
   process.env.YT_UPLOAD_CHUNK = '2097152'; // poori file ek chunk

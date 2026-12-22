@@ -107,7 +107,7 @@ test('getMyChannel: found / none', async () => {
 test('uploadVideo: deadline in the past aborts before sending data (retryable, code deadline)', async () => {
   const data = crypto.randomBytes(300000); g.addFile('v.mp4', data);
   await assert.rejects(
-    uploadVideo({ accessToken: 'AT', fileId: g.nodes[0].id, size: data.length, resource: buildVideoResource({ title: 't' }), deadline: Date.now() - 1 }),
+    uploadVideo({ accessToken: 'AT', driveToken: 'AT', fileId: g.nodes[0].id, size: data.length, resource: buildVideoResource({ title: 't' }), deadline: Date.now() - 1 }),
     e => e.code === 'deadline' && !e.permanent);
   assert.equal(Object.values(g.sessions).every(s => s.got.length === 0), true);
 });
@@ -115,10 +115,10 @@ test('uploadVideo: deadline in the past aborts before sending data (retryable, c
 test('uploadVideo: gives up after maxStrikes consecutive 503s (retryable); 308 without Range restarts from 0', async () => {
   const data = crypto.randomBytes(300000); g.addFile('v.mp4', data); const fileId = g.nodes[0].id;
   g.plan = Array(20).fill('503');
-  await assert.rejects(uploadVideo({ accessToken: 'AT', fileId, size: data.length, resource: buildVideoResource({ title: 't' }), sleep: noSleep, maxStrikes: 2 }),
+  await assert.rejects(uploadVideo({ accessToken: 'AT', driveToken: 'AT', fileId, size: data.length, resource: buildVideoResource({ title: 't' }), sleep: noSleep, maxStrikes: 2 }),
     e => e.code === 'retryable' && /backend error/.test(e.message));
   g.plan = ['503', 'ok', 'ok']; // 503 phir status query (kuch nahi mila, Range nahi) -> offset 0 se dobara
-  const id = await uploadVideo({ accessToken: 'AT', fileId, size: data.length, resource: buildVideoResource({ title: 't' }), sleep: noSleep });
+  const id = await uploadVideo({ accessToken: 'AT', driveToken: 'AT', fileId, size: data.length, resource: buildVideoResource({ title: 't' }), sleep: noSleep });
   assert.match(id, /^vid/);
   assert.ok(Object.values(g.sessions).at(-1).got.equals(data));
 });
@@ -126,8 +126,8 @@ test('uploadVideo: gives up after maxStrikes consecutive 503s (retryable); 308 w
 test('uploadVideo: init failure is classified (403 quota / 401)', async () => {
   const real = globalThis.fetch;
   globalThis.fetch = async (u, o) => (String(u).includes('/upload/youtube/') ? new Response(JSON.stringify({ error: { message: 'q', errors: [{ reason: 'quotaExceeded' }] } }), { status: 403 }) : real(u, o));
-  await assert.rejects(uploadVideo({ accessToken: 'AT', fileId: 'x', size: 10, resource: {} }), e => e.code === 'quota' && !e.permanent);
+  await assert.rejects(uploadVideo({ accessToken: 'AT', driveToken: 'AT', fileId: 'x', size: 10, resource: {} }), e => e.code === 'quota' && !e.permanent);
   globalThis.fetch = async () => new Response('{}', { status: 401 });
-  await assert.rejects(uploadVideo({ accessToken: 'AT', fileId: 'x', size: 10, resource: {} }), e => e.code === 'auth' && e.permanent);
+  await assert.rejects(uploadVideo({ accessToken: 'AT', driveToken: 'AT', fileId: 'x', size: 10, resource: {} }), e => e.code === 'auth' && e.permanent);
   globalThis.fetch = real;
 });
