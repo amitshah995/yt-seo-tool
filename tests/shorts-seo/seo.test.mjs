@@ -157,3 +157,82 @@ test('prompt: rules, roman, transcript ko data bataya, language rule', () => {
   assert.match(buildPrompt({ transcript: TR, language: 'hi', roman: false }), /Devanagari/);
   assert.match(buildPrompt({ transcript: TR, language: 'en' }), /English/);
 });
+
+// ---------- Full SEO mode ----------
+const { composeFull, sanitizeFull, FULL_MAX_BYTES } = await import('../../api/shorts-seo.js');
+const CH = '11111111-1111-4111-8111-111111111111';
+const para = n => Array.from({ length: n }, (_, i) => 'Asort Gold ke baare mein jaankari ka hissa number ' + (i + 1) + ' yahan likha hai taaki viewer ko poori baat samajh aaye.').join(' ');
+const fullJSON = (descLen, extra = {}) => JSON.stringify({
+  title: 'Asort Gold se Direct Sales ko Future Ready kaise banaye',
+  description: para(Math.ceil(descLen / 100)).slice(0, descLen),
+  faqs: [{ q: 'Asort Gold kya hai?', a: 'Ye ek direct sales company ka product hai.' }, { q: 'Kaun join kar sakta hai?', a: 'Koi bhi.' }],
+  tags: ['asort gold', 'direct sales', 'amit business wala'],
+  hashtags: ['#AsortGold', '#DirectSales', '#Shorts'], ...extra });
+let sbCalls;
+const mockFull = (...texts) => {
+  calls = []; sbCalls = []; let i = 0;
+  globalThis.fetch = async (url, opt = {}) => {
+    const u = String(url);
+    if (u.includes('anthropic.com')) {
+      calls.push({ body: JSON.parse(opt.body) });
+      const text = texts[Math.min(i++, texts.length - 1)];
+      return { ok: true, json: async () => ({ content: [{ type: 'text', text }] }) };
+    }
+    sbCalls.push(u);
+    const body = u.includes('/channels?') ? [{ yt_channel_id: 'UCabc' }] : u.includes('/yts_kb?') ? [{ data: { o: 'OFFICIAL: Asort Gold facts', v: 'VOICE: koi income claim nahi' } }] : [];
+    return { ok: true, text: async () => JSON.stringify(body) };
+  };
+};
+
+test('full: lamba description + FAQs + hashtags 5000 ke andar, channel ki knowledge prompt mein', async () => {
+  mockFull(fullJSON(4400));
+  const r = mkRes(); await handler(mkReq({ full: true, channel_id: CH, transcript: TR, brand: 'Asort' }), r);
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.ok(r.body.chars >= 4500 && Buffer.byteLength(r.body.description) <= FULL_MAX_BYTES, 'chars=' + r.body.chars);
+  assert.match(r.body.description, /\nFAQs\nQ: Asort Gold kya hai\?\nA: /);
+  assert.match(r.body.description, /#AsortGold #DirectSales #Shorts$/);
+  assert.equal(r.body.kb_used, true);
+  assert.ok(calls[0].body.messages[0].content.includes('OFFICIAL: Asort Gold facts'));
+  assert.ok(calls[0].body.messages[0].content.includes('VOICE: koi income claim nahi'));
+  assert.equal(calls[0].body.max_tokens, 8000);
+  assert.ok(sbCalls.some(u => u.includes('yts_kb?channel_id=eq.UCabc')), 'KB YouTube channel id se aani chahiye');
+});
+
+test('full: chhota aaye to badhane ko kehta hai, phir theek wala le leta hai', async () => {
+  mockFull(fullJSON(1500), fullJSON(4400));
+  const r = mkRes(); await handler(mkReq({ full: true, channel_id: CH, transcript: TR }), r);
+  assert.equal(r.code, 200); assert.equal(calls.length, 2);
+  assert.match(calls[1].body.messages.at(-1).content, /Add about/);
+  assert.ok(r.body.chars >= 4500);
+});
+
+test('full: bahut lamba aaye to kaatne ko kehta hai; 5000 bytes ke upar kabhi nahi', async () => {
+  mockFull(fullJSON(6500), fullJSON(4400));
+  const r = mkRes(); await handler(mkReq({ full: true, channel_id: CH, transcript: TR }), r);
+  assert.equal(r.code, 200); assert.match(calls[1].body.messages.at(-1).content, /Cut about/);
+  assert.ok(Buffer.byteLength(r.body.description) <= FULL_MAX_BYTES);
+});
+
+test('full: har baar 5000 bytes se upar -> 502, chup-chaap kaatke nahi bhejta', async () => {
+  mockFull(fullJSON(6500));
+  const r = mkRes(); await handler(mkReq({ full: true, channel_id: CH, transcript: TR }), r);
+  assert.equal(r.code, 502);
+});
+
+test('full: knowledge na mile / channel_id galat ho to bhi SEO banta hai', async () => {
+  mockFull(fullJSON(4400));
+  const r = mkRes(); await handler(mkReq({ full: true, channel_id: 'not-a-uuid', transcript: TR }), r);
+  assert.equal(r.code, 200); assert.equal(r.body.kb_used, false); assert.equal(sbCalls.length, 0);
+});
+
+test('full: description mein hashtags hatte hain, hashtags sirf end mein', () => {
+  const t = composeFull({ description: 'Intro #Junk line\n\nDoosra para', faqs: [{ q: 'Q1?', a: 'A1' }], hashtags: ['#A', '#Shorts'] });
+  assert.ok(!t.includes('#Junk')); assert.ok(t.endsWith('#A #Shorts')); assert.match(t, /Doosra para\n\nFAQs\nQ: Q1\?\nA: A1/);
+});
+
+test('full: Devanagari bytes ginta hai (1 akshar = 3 bytes)', async () => {
+  const dev = 'यह आसोर्ट गोल्ड की जानकारी है। '.repeat(150);       // ~4650 chars, ~13000 bytes
+  mockFull(JSON.stringify({ title: 'आसोर्ट गोल्ड', description: dev, faqs: [], tags: ['a'], hashtags: ['#A'] }));
+  const r = mkRes(); await handler(mkReq({ full: true, channel_id: CH, transcript: TR, language: 'hi' }), r);
+  assert.equal(r.code, 502, 'chars to theek par bytes 5000 se zyada hain');
+});
