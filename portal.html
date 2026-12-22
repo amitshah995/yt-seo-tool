@@ -75,6 +75,7 @@ a{color:#1a73e8}
         <div><label>Kitne Shorts</label><input id="jnum" type="number" min="1" max="50" value="5"></div>
         <div><label>Language</label><select id="jlang"><option value="hi">Hindi / Hinglish</option><option value="en">English</option><option value="mr">Marathi</option><option value="pa">Punjabi</option><option value="gu">Gujarati</option></select></div>
         <div><label>Captions</label><select id="jcap"><option value="roman">Roman (Hinglish)</option><option value="native">Original script</option></select></div>
+        <div><label>Caption style</label><select id="jstyle"><option value="hormozi">Hormozi (peela shabd, pop)</option><option value="pill">Pill (purple box)</option><option value="lime">Lime (hara box)</option><option value="oneword">Ek shabd (bada)</option><option value="clean">Clean (halka)</option><option value="default">Default</option></select></div>
         <div><label>Layout</label><select id="jlay"><option value="blurfit">Blur fit (dono log dikhein)</option><option value="crop">Center crop</option></select></div>
       </div>
       <details style="margin-top:6px"><summary><small>Sirf is job ke liye rules badlo (optional)</small></summary>
@@ -275,7 +276,7 @@ $('jgo').onclick = guard(async () => {
   if (!src) return toast('Video ka Drive path likho', true);
   if (!(num >= 1 && num <= 50)) return toast('Shorts ki ginti 1 se 50 ke beech rakho', true);
   if (!/\.(mp4|mov|mkv|webm|m4v|mp3|wav|m4a)$/i.test(src) && !confirm('Path video file jaisa nahi lag raha. Phir bhi bhejun?')) return;
-  const body = { action: 'create', brand: b.name, source_path: src, num_shorts: num, language: $('jlang').value, caption_script: $('jcap').value, layout: $('jlay').value, project: $('jproj').value.trim() || 'ShortsTool' };
+  const body = { action: 'create', brand: b.name, source_path: src, num_shorts: num, language: $('jlang').value, caption_script: $('jcap').value, caption_style: $('jstyle').value, layout: $('jlay').value, project: $('jproj').value.trim() || 'ShortsTool' };
   if ($('jrules').value.trim()) body.brand_rules = $('jrules').value.trim();
   $('jgo').disabled = true;
   try { await api('jobs', body); $('jmsg').textContent = 'Job queue mein gayi'; toast('Job queue mein gayi'); await loadJobs(); }
