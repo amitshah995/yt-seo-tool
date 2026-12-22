@@ -258,7 +258,9 @@ async function queryProgress(session, size) {
   throw classify(res.status, await readJson(res), 'YouTube upload status');
 }
 
-export async function uploadVideo({ accessToken, fileId, size, resource, sleep = realSleep, deadline = Infinity, maxStrikes = 5 }) {
+// accessToken = YouTube token (upload), driveToken = Drive token (file padhne ke liye). Dono alag Google tokens hain.
+export async function uploadVideo({ accessToken, driveToken, fileId, size, resource, sleep = realSleep, deadline = Infinity, maxStrikes = 5 }) {
+  if (!driveToken) throw new GoogleError('driveToken missing (code bug)', { code: 'bad_request', permanent: true });
   const part = 'snippet,status';
   const initRes = await fetch(`${YT_UPLOAD}?uploadType=resumable&part=${part}`, {
     method: 'POST',
@@ -279,7 +281,7 @@ export async function uploadVideo({ accessToken, fileId, size, resource, sleep =
   while (true) {
     if (Date.now() > deadline) throw new GoogleError('Time budget khatam: upload adhoora chhoda', { code: 'deadline' });
     const end = Math.min(offset + CHUNK, size) - 1;
-    const data = await driveReadRange(accessToken, fileId, offset, end, { sleep });
+    const data = await driveReadRange(driveToken, fileId, offset, end, { sleep });
     let res = null, err = null;
     try {
       res = await fetch(session, {
