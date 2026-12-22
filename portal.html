@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shorts Portal</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;background:#f4f5f7;color:#1a1a1a}
+header{background:#fff;padding:12px 20px;border-bottom:1px solid #ddd;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header .sp{flex:1}
+main{display:grid;grid-template-columns:340px 1fr;gap:16px;padding:16px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px;margin-bottom:16px}
+.card h3{margin:0 0 8px;font-size:16px}
+input,textarea,select,button{font:inherit;padding:8px;border:1px solid #bbb;border-radius:6px;width:100%}
+textarea{min-height:70px}button{width:auto;cursor:pointer;background:#1a73e8;color:#fff;border:0}
+button.alt{background:#fff;color:#1a1a1a;border:1px solid #bbb}button.ok{background:#188038}button.bad{background:#d93025}button.sm{padding:4px 10px;font-size:13px}button:disabled{opacity:.5;cursor:default}
+label{font-size:13px;font-weight:600;display:block;margin:10px 0 4px}small,.muted{color:#666}small{font-size:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chip{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip.ok{background:#e6f4ea;color:#188038}.chip.warn{background:#fef7e0;color:#b06000}.chip.bad{background:#fce8e6;color:#d93025}.chip.idle{background:#eee;color:#555}
+.banner{padding:10px 14px;border-radius:8px;margin:12px 16px 0;font-size:14px}
+.banner.warn{background:#fef7e0;color:#7a4500;border:1px solid #f0d080}.banner.ok{background:#e6f4ea;color:#0d5c28;border:1px solid #a8d5b5}
+.job{border:1px solid #e2e2e2;border-radius:8px;margin-bottom:10px;background:#fff}
+.job .hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px}
+.job .hd .t{flex:1;min-width:200px}.job .bd{border-top:1px solid #eee;padding:10px 12px;background:#fafafa}
+.err{color:#d93025;font-size:13px;word-break:break-word}
+.short{border:1px solid #e6e6e6;border-radius:8px;padding:10px;background:#fff;margin-bottom:8px}
+.short .ti{font-weight:600}.short pre{white-space:pre-wrap;font:inherit;font-size:13px;margin:6px 0;color:#333}
+.tags{font-size:12px;color:#1a73e8;word-break:break-word}
+.chs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.ch{display:inline-flex;gap:6px;align-items:center;padding:5px 12px;border-radius:20px;border:1px solid #bbb;cursor:pointer;font-size:14px;background:#fff;user-select:none}.ch.on{background:#1a73e8;color:#fff;border-color:#1a73e8}
+.ch input{display:none}
+.plan{display:grid;grid-template-columns:90px minmax(0,1fr) 170px 190px 100px auto;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #eee}
+.plan>*{min-width:0}
+.plan.h{font-size:12px;font-weight:600;color:#666}
+.c-clip{grid-area:auto}
+@media(max-width:1100px){.plan{grid-template-columns:1fr 1fr;grid-template-areas:"clip act" "title title" "ch ch" "when priv"}.plan.h{display:none}
+ .c-clip{grid-area:clip}.c-title{grid-area:title}.c-ch{grid-area:ch}.c-when{grid-area:when}.c-priv{grid-area:priv}.c-act{grid-area:act;justify-self:end}}
+@media(max-width:700px){.row2.pl{grid-template-columns:1fr}}
+.brandhd{font-weight:600;margin:10px 0 4px;font-size:14px}
+.q{display:grid;grid-template-columns:1.4fr 1fr 1fr auto auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #eee;font-size:13px}
+@media(max-width:900px){.q{grid-template-columns:1fr 1fr}}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;max-width:90vw;z-index:9;display:none}
+.toast.bad{background:#b3261e}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#bbb;margin-right:6px}.dot.ok{background:#188038}.dot.bad{background:#d93025}
+a{color:#1a73e8}
+</style></head><body>
+<header>
+  <b>Shorts Portal</b>
+  <span id="wk" class="chip idle"><span class="dot"></span>Worker: check ho raha hai...</span>
+  <small id="wkinfo"></small>
+  <span class="sp"></span>
+  <a id="colab" href="#" target="_blank" rel="noopener noreferrer">Notebook kholein</a>
+  <button class="alt sm" id="colabset">Colab link set karo</button>
+  <a href="yt-dashboard.html">SEO tool</a>
+  <button class="alt sm" id="pwreset" title="Password dobara poochho">Password badlo</button>
+</header>
+<div id="banner"></div>
+<main>
+  <div>
+    <div class="card">
+      <h3>Naya Job</h3>
+      <label>Brand</label>
+      <select id="brandSel"></select>
+      <details style="margin-top:6px"><summary><small>Brand rules aur naya brand</small></summary>
+        <label>Is brand ke rules (SEO + moments mein use hote hain)</label>
+        <textarea id="brandRules" placeholder="Jaise: Koi medical claim nahi. Simple Hinglish. Guarantee kabhi nahi."></textarea>
+        <p><button class="alt sm" id="brandSave">Rules save</button> <button class="alt sm" id="brandDel">Brand hatao</button></p>
+        <label>Naya brand ka naam</label><input id="brandNew" placeholder="Asort / Dr Ashish Khare">
+        <p><button class="alt sm" id="brandAdd">+ Brand jodo</button></p>
+      </details>
+      <label>Video ka Drive path <small>(My Drive ke andar)</small></label>
+      <input id="jsrc" placeholder="ShortsTool/inbox/episode1.mp4">
+      <small>Video ko pehle Drive ke <b>ShortsTool/inbox</b> folder mein daalo.</small>
+      <div class="row2">
+        <div><label>Kitne Shorts</label><input id="jnum" type="number" min="1" max="50" value="5"></div>
+        <div><label>Language</label><select id="jlang"><option value="hi">Hindi / Hinglish</option><option value="en">English</option><option value="mr">Marathi</option><option value="pa">Punjabi</option><option value="gu">Gujarati</option></select></div>
+        <div><label>Captions</label><select id="jcap"><option value="roman">Roman (Hinglish)</option><option value="native">Original script</option></select></div>
+        <div><label>Layout</label><select id="jlay"><option value="blurfit">Blur fit (dono log dikhein)</option><option value="crop">Center crop</option></select></div>
+      </div>
+      <details style="margin-top:6px"><summary><small>Sirf is job ke liye rules badlo (optional)</small></summary>
+        <textarea id="jrules" placeholder="Khali chhodo to brand ke rules use honge"></textarea>
+        <label>Output folder (project)</label><input id="jproj" value="ShortsTool">
+      </details>
+      <p><button id="jgo">Process karo</button> <small id="jmsg"></small></p>
+    </div>
+
+    <div class="card">
+      <h3>Channels</h3>
+      <div id="chanList"><small>Load ho raha hai...</small></div>
+      <hr style="border:0;border-top:1px solid #eee;margin:12px 0">
+      <label>Nayi connection kis brand ke liye</label>
+      <select id="connBrand"></select>
+      <p><button class="alt sm" id="connYt">+ YouTube channel jodo</button> <button class="alt sm" id="connDrive">+ Drive jodo</button></p>
+      <small>Drive wo Google account jiske Drive mein clips aati hain. Ek hi baar jodna hai.</small>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h3>Jobs <small id="jobsMeta"></small></h3>
+      <div id="jobs"><small>Load ho raha hai...</small></div>
+    </div>
+    <div class="card">
+      <h3>Post queue</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+        <select id="qfilter" style="width:auto"><option value="">Sab</option><option value="queued">Wait</option><option value="uploading">Upload ho raha</option><option value="uploaded">Ho gaya</option><option value="failed">Fail</option><option value="cancelled">Cancel</option></select>
+        <button id="qrun">Poster abhi chalao</button>
+        <small id="qmsg"></small>
+      </div>
+      <div id="queue"><small>Load ho raha hai...</small></div>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script id="pure">
+/* PURE-START */
+// DOM se independent logic: yehi block tests mein bhi load hota hai (tests/shorts-seo/portal.test.mjs)
+const JOB_STATUS = { queued: ['Queue mein', 'idle'], processing: ['Chal raha hai', 'warn'], done: ['Ready', 'ok'], failed: ['Fail', 'bad'] };
+const POST_STATUS = { queued: ['Post ke liye wait', 'idle'], uploading: ['Upload ho raha hai', 'warn'], uploaded: ['Upload ho gaya', 'ok'], failed: ['Fail', 'bad'], cancelled: ['Cancel', 'idle'] };
+function statusLabel(kind, s) {
+  const m = (kind === 'post' ? POST_STATUS : JOB_STATUS)[s];
+  return m ? { text: m[0], cls: m[1] } : { text: String(s == null ? '?' : s), cls: 'idle' };
+}
+const pad2 = n => String(n).padStart(2, '0');
+// datetime-local ("2026-12-23T09:00") hamesha user ke local time mein; server ko ISO UTC jaata hai
+function toLocalInput(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+function localInputToISO(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(v || '');
+  if (!m) return null;
+  const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  // Date() galat values ko chup-chaap aage ghuma deta hai (month 13 -> agla saal): wapas milake check karo
+  if (isNaN(d) || d.getMonth() !== +m[2] - 1 || d.getDate() !== +m[3] || d.getHours() !== +m[4] || d.getMinutes() !== +m[5]) return null;
+  return d.toISOString();
+}
+function defaultStart(now) { now = now || new Date(); return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9, 0); }
+// Clips ko channels par baant-ta hai.
+// roundrobin: har clip EK channel par (clip i -> channel i % n). all: har clip HAR channel par (duplicate-content risk).
+// Har channel mein perDay clips ek din mein, gapMinutes ke antar se; phir agle calendar din (local time, DST safe).
+function autoSpread(o) {
+  const clips = o.clips || [], chs = o.channelIds || [];
+  if (!clips.length || !chs.length) return [];
+  const perDay = Math.max(1, Math.floor(+o.perDay || 1)), gap = Math.max(0, +o.gapMinutes || 0);
+  const start = o.start instanceof Date ? o.start : new Date(o.start);
+  const count = chs.map(() => 0), out = [];
+  const place = ci => {
+    const k = count[ci]++, d = new Date(start.getTime());
+    d.setDate(d.getDate() + Math.floor(k / perDay));
+    d.setMinutes(d.getMinutes() + (k % perDay) * gap);
+    return d;
+  };
+  clips.forEach((c, i) => {
+    if (o.mode === 'all') chs.forEach((ch, ci) => out.push({ clip_name: c.clip_name, channel_id: ch, when: place(ci) }));
+    else { const ci = i % chs.length; out.push({ clip_name: c.clip_name, channel_id: chs[ci], when: place(ci) }); }
+  });
+  return out;
+}
+function fmtDur(s) { s = Math.round(+s || 0); return s >= 60 ? Math.floor(s / 60) + 'm ' + pad2(s % 60) + 's' : s + 's'; }
+function basename(p) { return String(p || '').split('/').filter(Boolean).pop() || ''; }
+function safeUrl(u) { return /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : ''; }
+function shortsOf(job) { const s = job && job.output && job.output.shorts; return Array.isArray(s) ? s : []; }
+function clipCopyText(s) { return [s.title, '', s.description, '', (s.hashtags || []).join(' ')].join('\n').trim(); }
+function jobCounts(jobs) { const c = { queued: 0, processing: 0 }; (jobs || []).forEach(j => { if (j.status in c) c[j.status]++; }); return c; }
+// API kabhi {key:[...]} deta hai, kabhi seedha array: dono chalte hain
+function pick(r, key) { return Array.isArray(r) ? r : (r && Array.isArray(r[key]) ? r[key] : []); }
+function ytUrl(id) { return /^[\w-]{6,20}$/.test(id || '') ? 'https://www.youtube.com/shorts/' + id : ''; }
+function ago(iso, now) {
+  const t = Date.parse(iso); if (isNaN(t)) return '';
+  const m = Math.round(((now || Date.now()) - t) / 60000);
+  return m < 1 ? 'abhi' : m < 60 ? m + ' min pehle' : m < 1440 ? Math.round(m / 60) + ' ghante pehle' : Math.round(m / 1440) + ' din pehle';
+}
+/* PURE-END */
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+// Safe DOM builder: text hamesha textNode/attribute se jaata hai, kabhi innerHTML se nahi.
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'value') e.value = v;
+    else if (k === 'checked') e.checked = !!v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) { if (kid == null || kid === false) continue; e.append(kid.nodeType ? kid : document.createTextNode(String(kid))); }
+  return e;
+}
+const clear = el => { while (el.firstChild) el.removeChild(el.firstChild); return el; };
+const chip = (kind, s) => { const l = statusLabel(kind, s); return h('span', { class: 'chip ' + l.cls }, l.text); };
+
+const pw = () => localStorage.pw || (localStorage.pw = prompt('App password?') || '');
+const api = async (path, body) => {
+  const r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-app-password': pw() }, body: JSON.stringify(body || {}) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { localStorage.pw = ''; throw new Error('Password galat, dobara try karo'); }
+  if (!r.ok) throw new Error(j.error || 'Server error (' + r.status + ')');
+  return j;
+};
+let toastT;
+function toast(msg, bad) { const t = $('toast'); t.textContent = msg; t.className = 'toast' + (bad ? ' bad' : ''); t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', bad ? 7000 : 3500); }
+const guard = fn => async (...a) => { try { return await fn(...a); } catch (e) { toast(e.message || String(e), true); } };
+const copy = async text => { try { await navigator.clipboard.writeText(text); toast('Copy ho gaya'); } catch { toast('Copy nahi hua, haath se select karo', true); } };
+
+const S = { brands: [], channels: [], jobs: [], posts: [], open: new Set(), plans: {} };
+const brandById = id => S.brands.find(b => b.id === id);
+const chById = id => S.channels.find(c => c.id === id);
+const chName = id => { const c = chById(id); return c ? (c.title || c.yt_channel_id) : '(hata hua channel)'; };
+
+/* ---------- Worker badge ---------- */
+async function refreshWorker() {
+  let r; try { r = await api('jobs', { action: 'worker' }); } catch (e) { r = null; if (/Password/.test(e.message)) toast(e.message, true); }
+  const c = jobCounts(S.jobs), el = $('wk');
+  clear(el);
+  if (!r) { el.className = 'chip idle'; el.append(h('span', { class: 'dot' }), 'Worker: pata nahi'); }
+  else {
+    el.className = 'chip ' + (r.online ? 'ok' : 'bad');
+    el.append(h('span', { class: 'dot ' + (r.online ? 'ok' : 'bad') }), r.online ? 'Worker Online' : 'Worker Offline');
+  }
+  $('wkinfo').textContent = c.queued + ' queue mein · ' + c.processing + ' chal rahi';
+  const b = $('banner');
+  if (r && !r.online && c.queued + c.processing > 0) {
+    clear(b).append(h('div', { class: 'banner warn' }, 'Worker band hai aur ' + (c.queued + c.processing) + ' job wait kar rahi hain. Colab notebook kholo aur Runtime > Run all dabao, tab jobs chalengi. Notebook ka tab khula rehna chahiye.'));
+  } else if (!b.querySelector('.banner.ok')) clear(b);
+}
+function setupColab() {
+  const a = $('colab'), u = safeUrl(localStorage.colab_url);
+  a.href = u || '#'; a.style.opacity = u ? 1 : .5;
+  a.onclick = e => { if (!u) { e.preventDefault(); toast('Pehle "Colab link set karo" dabao', true); } };
+}
+$('colabset').onclick = () => {
+  const v = prompt('Colab notebook ka link (https://colab.research.google.com/...)', localStorage.colab_url || '');
+  if (v === null) return;
+  if (v && !safeUrl(v)) return toast('Link https:// se shuru hona chahiye', true);
+  localStorage.colab_url = v.trim(); setupColab();
+};
+$('pwreset').onclick = () => { localStorage.pw = ''; location.reload(); };
+
+/* ---------- Brands + new job ---------- */
+function renderBrands() {
+  const cur = $('brandSel').value, cur2 = $('connBrand').value;
+  for (const sel of [$('brandSel'), $('connBrand')]) {
+    clear(sel);
+    if (sel.id === 'connBrand') sel.append(h('option', { value: '' }, '(koi brand nahi)'));
+    S.brands.forEach(b => sel.append(h('option', { value: b.id }, b.name)));
+  }
+  if (S.brands.length === 0) $('brandSel').append(h('option', { value: '' }, 'Pehle brand jodo (neeche)'));
+  if (S.brands.some(b => b.id === cur)) $('brandSel').value = cur;
+  if (S.brands.some(b => b.id === cur2)) $('connBrand').value = cur2;
+  showBrandRules();
+}
+function showBrandRules() { const b = brandById($('brandSel').value); $('brandRules').value = b ? b.rules || '' : ''; }
+$('brandSel').onchange = showBrandRules;
+$('brandAdd').onclick = guard(async () => {
+  const name = $('brandNew').value.trim(); if (!name) return toast('Brand ka naam likho', true);
+  await api('brands', { action: 'upsert', name, rules: '' });
+  $('brandNew').value = ''; await loadBrands(); toast('Brand jud gaya');
+});
+$('brandSave').onclick = guard(async () => {
+  const b = brandById($('brandSel').value); if (!b) return toast('Pehle brand chuno', true);
+  await api('brands', { action: 'upsert', id: b.id, name: b.name, rules: $('brandRules').value });
+  await loadBrands(); toast('Rules save ho gaye');
+});
+$('brandDel').onclick = guard(async () => {
+  const b = brandById($('brandSel').value); if (!b) return;
+  if (!confirm('"' + b.name + '" hata dun? Iske channels brand ke bina reh jayenge.')) return;
+  await api('brands', { action: 'delete', id: b.id }); await loadBrands(); await loadChannels();
+});
+$('jgo').onclick = guard(async () => {
+  const b = brandById($('brandSel').value), src = $('jsrc').value.trim().replace(/^\/+/, '');
+  const num = parseInt($('jnum').value, 10);
+  if (!b) return toast('Brand chuno', true);
+  if (!src) return toast('Video ka Drive path likho', true);
+  if (!(num >= 1 && num <= 50)) return toast('Shorts ki ginti 1 se 50 ke beech rakho', true);
+  if (!/\.(mp4|mov|mkv|webm|m4v|mp3|wav|m4a)$/i.test(src) && !confirm('Path video file jaisa nahi lag raha. Phir bhi bhejun?')) return;
+  const body = { action: 'create', brand: b.name, source_path: src, num_shorts: num, language: $('jlang').value, caption_script: $('jcap').value, layout: $('jlay').value, project: $('jproj').value.trim() || 'ShortsTool' };
+  if ($('jrules').value.trim()) body.brand_rules = $('jrules').value.trim();
+  $('jgo').disabled = true;
+  try { await api('jobs', body); $('jmsg').textContent = 'Job queue mein gayi'; toast('Job queue mein gayi'); await loadJobs(); }
+  finally { $('jgo').disabled = false; }
+});
+
+/* ---------- Channels ---------- */
+function renderChannels() {
+  const box = clear($('chanList'));
+  if (!S.channels.length) return box.append(h('small', null, 'Abhi koi channel nahi jura. Neeche se jodo.'));
+  const groups = new Map();
+  S.channels.forEach(c => { const k = c.brand_id || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
+  for (const [bid, list] of groups) {
+    const b = brandById(bid);
+    box.append(h('div', { class: 'brandhd' }, b ? b.name : '(brand ke bina)'));
+    list.forEach(c => box.append(h('div', { style: 'display:flex;gap:8px;align-items:center;padding:4px 0;flex-wrap:wrap' },
+      h('span', { style: 'flex:1;min-width:120px;font-size:14px' }, c.title || c.yt_channel_id),
+      c.status === 'connected' ? h('span', { class: 'chip ok' }, 'Connected') : h('span', { class: 'chip bad' }, c.status === 'needs_reauth' ? 'Dobara connect karo' : c.status),
+      h('button', { class: 'alt sm', onclick: guard(async () => { if (!confirm('"' + (c.title || c.yt_channel_id) + '" hata dun?')) return; await api('channels', { action: 'remove', id: c.id }); await loadChannels(); }) }, 'Hatao'))));
+  }
+}
+const oauth = kind => () => {
+  const p = pw(); if (!p) return toast('Password chahiye', true);
+  const bid = $('connBrand').value;
+  location.href = '/api/oauth-start?kind=' + kind + (bid ? '&brand_id=' + encodeURIComponent(bid) : '') + '&p=' + encodeURIComponent(p);
+};
+$('connYt').onclick = oauth('youtube'); $('connDrive').onclick = oauth('drive');
+
+/* ---------- Jobs ---------- */
+function renderJobs() {
+  const box = $('jobs'), jobs = [...S.jobs].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  $('jobsMeta').textContent = jobs.length ? '(' + jobs.length + ')' : '';
+  if (!jobs.length) { clear(box).append(h('small', null, 'Abhi koi job nahi. Upar form se pehli job banao.')); return; }
+  box.querySelectorAll(':scope > small').forEach(n => n.remove());
+  const ids = new Set(jobs.map(j => j.id));
+  [...box.children].forEach(n => { if (!ids.has(n.dataset.id)) n.remove(); });
+  jobs.forEach((j, i) => {
+    let el = [...box.children].find(n => n.dataset.id === j.id);
+    if (!el) { el = h('div', { class: 'job', 'data-id': j.id }, h('div', { class: 'hd' }), h('div', { class: 'bd', style: 'display:none' })); }
+    if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+    fillJobHeader(el, j);
+    const bd = el.querySelector('.bd'), open = S.open.has(j.id) && j.status === 'done';
+    bd.style.display = open ? '' : 'none';
+    const sig = JSON.stringify(j.output || null);
+    if (open && bd.dataset.sig !== sig) { bd.dataset.sig = sig; fillJobBody(bd, j); }
+  });
+}
+function fillJobHeader(el, j) {
+  const hd = clear(el.querySelector('.hd')), n = shortsOf(j).length;
+  hd.append(...[
+    h('div', { class: 't' },
+      h('div', null, h('b', null, j.brand || '—'), ' · ', basename(j.source_path)),
+      h('small', null, [j.num_shorts + ' Shorts', j.language, j.layout, j.caption_script, 'koshish ' + (j.attempts || 0), ago(j.created_at)].filter(Boolean).join(' · ')),
+      j.status === 'processing' && j.progress ? h('div', { class: 'muted', style: 'font-size:13px' }, j.progress) : null,
+      j.status === 'done' ? h('div', { class: 'muted', style: 'font-size:13px' }, n + ' Shorts ready') : null,
+      j.error ? h('div', { class: 'err' }, j.error) : null),
+    chip('job', j.status),
+    j.status === 'done' ? h('button', { class: 'sm', onclick: () => { S.open.has(j.id) ? S.open.delete(j.id) : S.open.add(j.id); renderJobs(); } }, S.open.has(j.id) ? 'Band karo' : 'Dekho aur post karo') : null,
+    j.status === 'failed' ? h('button', { class: 'alt sm', onclick: guard(async () => { await api('jobs', { action: 'retry', id: j.id }); await loadJobs(); }) }, 'Dobara try') : null,
+    j.status === 'queued' ? h('button', { class: 'alt sm', onclick: guard(async () => { if (!confirm('Ye job cancel kar dun?')) return; await api('jobs', { action: 'cancel', id: j.id }); await loadJobs(); }) }, 'Cancel') : null
+  ].filter(Boolean));
+}
+function fillJobBody(bd, j) {
+  clear(bd);
+  const shorts = shortsOf(j);
+  if (!shorts.length) return bd.append(h('small', null, 'Is job mein koi Short nahi mili.'));
+  shorts.forEach(s => bd.append(h('div', { class: 'short' },
+    h('div', { class: 'ti' }, (s.clip_name || ('short_' + s.index)) + ' · ' + (s.title || '(title nahi)')),
+    h('small', null, fmtDur(s.duration) + (s.file ? ' · ' + s.file : '')),
+    h('pre', null, s.description || ''),
+    h('div', { class: 'tags' }, (s.hashtags || []).join(' ')),
+    h('p', { style: 'margin:6px 0 0' },
+      h('button', { class: 'alt sm', onclick: () => copy(s.title || '') }, 'Title copy'), ' ',
+      h('button', { class: 'alt sm', onclick: () => copy(clipCopyText(s)) }, 'Title+description+hashtags copy')))));
+  const pl = h('div', { class: 'plan-box', style: 'margin-top:12px' });
+  bd.append(h('h3', { style: 'margin:14px 0 4px;font-size:15px' }, 'Post kaise karni hai'), pl);
+  renderPlanner(pl, j);
+}
+
+/* ---------- Posting planner ---------- */
+function planState(j) {
+  if (!S.plans[j.id]) {
+    const connected = S.channels.filter(c => c.status === 'connected');
+    const same = connected.filter(c => { const b = brandById(c.brand_id); return b && b.name === j.brand; });
+    S.plans[j.id] = { sel: new Set((same.length ? same : []).map(c => c.id)), mode: 'roundrobin', start: toLocalInput(defaultStart()), perDay: 1, gap: 240, privacy: 'private', now: false, rows: [] };
+  }
+  return S.plans[j.id];
+}
+function renderPlanner(box, j) {
+  clear(box);
+  const P = planState(j), shorts = shortsOf(j), channels = S.channels.filter(c => c.status === 'connected');
+  const redo = () => renderPlanner(box, j);
+  if (!channels.length) return box.append(h('small', null, 'Pehle koi YouTube channel jodo (left side Channels).'));
+
+  box.append(h('div', { class: 'muted', style: 'font-size:13px' }, 'Channels chuno:'),
+    h('div', { class: 'chs' }, channels.map(c => {
+      const b = brandById(c.brand_id);
+      return h('label', { class: 'ch' + (P.sel.has(c.id) ? ' on' : ''), style: 'margin:0', onclick: e => { e.preventDefault(); P.sel.has(c.id) ? P.sel.delete(c.id) : P.sel.add(c.id); redo(); } },
+        (b ? b.name + ' / ' : '') + (c.title || c.yt_channel_id));
+    })));
+
+  const num = (v, key, min) => h('input', { type: 'number', min, value: P[key], oninput: e => { P[key] = e.target.value; } });
+  box.append(h('div', { class: 'row2 pl' },
+    h('div', null, h('label', null, 'Baantne ka tarika'),
+      h('select', { onchange: e => { P.mode = e.target.value; redo(); } },
+        h('option', { value: 'roundrobin', selected: P.mode === 'roundrobin' }, 'Har clip ek channel par (barabar baant)'),
+        h('option', { value: 'all', selected: P.mode === 'all' }, 'Har clip har channel par (duplicate risk)'))),
+    h('div', null, h('label', null, 'Privacy'),
+      h('select', { onchange: e => { P.privacy = e.target.value; } },
+        ['private', 'unlisted', 'public'].map(v => h('option', { value: v, selected: P.privacy === v }, v)))),
+    h('div', null, h('label', null, 'Shuruaat (aapka local time)'),
+      h('input', { type: 'datetime-local', value: P.start, disabled: P.now, onchange: e => { P.start = e.target.value; } })),
+    h('div', null, h('label', null, 'Ek channel par roz kitni'), num(0, 'perDay', 1)),
+    h('div', null, h('label', null, 'Do post ke beech (minute)'), num(0, 'gap', 0)),
+    h('div', null, h('label', null, 'Turant upload'),
+      h('select', { onchange: e => { P.now = e.target.value === '1'; redo(); } }, h('option', { value: '0', selected: !P.now }, 'Nahi, schedule karo'), h('option', { value: '1', selected: P.now }, 'Haan, abhi upload')))));
+  if (P.mode === 'all') box.append(h('div', { class: 'banner warn', style: 'margin:8px 0' }, 'Ek hi clip kai channels par jaane se YouTube ise repeated/mass-produced content maan sakta hai. Behtar hai har channel ke liye alag title rakho (neeche "AI title" button).'));
+  box.append(h('p', null, h('button', { class: 'alt', onclick: () => {
+    if (!P.sel.size) return toast('Kam se kam ek channel chuno', true);
+    const start = new Date(P.start);
+    if (!P.now && isNaN(start)) return toast('Shuruaat ka date-time galat hai', true);
+    const rows = autoSpread({ clips: shorts, channelIds: [...P.sel], start, perDay: P.perDay, gapMinutes: P.gap, mode: P.mode });
+    P.rows = rows.map(r => ({ clip_name: r.clip_name, title: (shorts.find(s => s.clip_name === r.clip_name) || {}).title || '', channel_id: r.channel_id, when: P.now ? '' : toLocalInput(r.when), privacy: P.privacy }));
+    redo();
+  } }, 'Auto-spread: plan banao')));
+
+  if (!P.rows.length) return box.append(h('small', null, 'Channels chuno aur "Auto-spread" dabao. Phir har row haath se badal sakte ho.'));
+  box.append(h('div', { class: 'plan h' }, h('div', null, 'Clip'), h('div', null, 'Title'), h('div', null, 'Channel'), h('div', null, 'Kab (khali = turant)'), h('div', null, 'Privacy'), h('div')));
+  P.rows.forEach((r, i) => box.append(h('div', { class: 'plan' },
+    h('div', { class: 'c-clip', style: 'font-size:13px' }, r.clip_name),
+    h('input', { class: 'c-title', value: r.title, maxlength: 100, oninput: e => { r.title = e.target.value; } }),
+    h('select', { class: 'c-ch', onchange: e => { r.channel_id = e.target.value; } }, S.channels.filter(c => c.status === 'connected').map(c => h('option', { value: c.id, selected: c.id === r.channel_id }, c.title || c.yt_channel_id))),
+    h('input', { class: 'c-when', type: 'datetime-local', value: r.when, onchange: e => { r.when = e.target.value; } }),
+    h('select', { class: 'c-priv', onchange: e => { r.privacy = e.target.value; } }, ['private', 'unlisted', 'public'].map(v => h('option', { value: v, selected: r.privacy === v }, v))),
+    h('div', { class: 'c-act', style: 'display:flex;gap:4px' },
+      h('button', { class: 'alt sm', title: 'Is channel ke liye alag title banao', onclick: guard(async ev => {
+        const s = shorts.find(x => x.clip_name === r.clip_name) || {}, b = brandById((chById(r.channel_id) || {}).brand_id) || S.brands.find(x => x.name === j.brand) || {};
+        const old = r.title; ev.target.disabled = true;
+        try {
+          const out = await api('shorts-seo', { transcript: (old + '\n' + (s.description || '')).trim(), brand: b.name || j.brand, rules: (b.rules || '') + '\nGive a DIFFERENT angle and different wording from this existing title: ' + old, language: j.language, roman: j.caption_script === 'roman', hook: s.hook || '' });
+          r.title = out.title; redo(); toast('Naya title aa gaya');
+        } finally { ev.target.disabled = false; }
+      }) }, 'AI title'),
+      h('button', { class: 'alt sm', onclick: () => { P.rows.splice(i, 1); redo(); } }, '×')))));
+  box.append(h('p', null, h('button', { class: 'ok', onclick: guard(async ev => {
+    const bad = P.rows.find(r => !r.title.trim()); if (bad) return toast(bad.clip_name + ' ka title khali hai', true);
+    // Galat/na-maujood time (jaise DST ka chhuta ghanta) ko chup-chaap "turant" nahi banana: rok do
+    const badTime = P.rows.find(r => r.when && !localInputToISO(r.when)); if (badTime) return toast(badTime.clip_name + ' ka date-time sahi nahi hai', true);
+    const items = P.rows.map(r => { const it = { clip_name: r.clip_name, channel_id: r.channel_id, privacy: r.privacy, title: r.title.trim() }; const iso = localInputToISO(r.when); if (iso) it.publish_at = iso; return it; });
+    if (!confirm(items.length + ' post queue mein daalun?')) return;
+    ev.target.disabled = true;
+    try { await api('posts', { action: 'enqueue', job_id: j.id, items }); P.rows = []; toast('Queue mein daal diya'); redo(); await loadPosts(); }
+    finally { ev.target.disabled = false; }
+  }) }, 'Queue mein daalo (' + P.rows.length + ')')));
+}
+
+/* ---------- Post queue ---------- */
+function renderQueue() {
+  const box = clear($('queue')), f = $('qfilter').value;
+  const list = S.posts.filter(p => !f || p.status === f).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  if (!list.length) return box.append(h('small', null, 'Queue khali hai.'));
+  list.forEach(p => {
+    const link = ytUrl(p.yt_video_id);
+    box.append(h('div', { class: 'q' },
+      h('div', null, h('b', null, p.clip_name), ' ', h('small', null, p.title || '')),
+      h('div', null, chName(p.channel_id)),
+      h('div', null, p.publish_at ? new Date(p.publish_at).toLocaleString() : 'turant', ' ', h('small', null, p.privacy)),
+      h('div', null, chip('post', p.status), link ? [' ', h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, 'dekho')] : null),
+      h('div', null,
+        p.status === 'failed' ? h('button', { class: 'alt sm', onclick: guard(async () => { await api('posts', { action: 'retry', id: p.id }); await loadPosts(); }) }, 'Retry') : null,
+        p.status === 'queued' ? h('button', { class: 'alt sm', onclick: guard(async () => { await api('posts', { action: 'cancel', id: p.id }); await loadPosts(); }) }, 'Cancel') : null),
+      p.error ? h('div', { class: 'err', style: 'grid-column:1/-1' }, p.error) : null));
+  });
+}
+$('qfilter').onchange = renderQueue;
+$('qrun').onclick = guard(async () => {
+  $('qrun').disabled = true; $('qmsg').textContent = 'Chal raha hai...';
+  try { const r = await api('posts', { action: 'run', max: 5 }); $('qmsg').textContent = 'Poster chala' + (r && r.processed != null ? ': ' + r.processed + ' post' : ''); await loadPosts(); }
+  catch (e) { $('qmsg').textContent = ''; throw e; }
+  finally { $('qrun').disabled = false; }
+});
+
+/* ---------- Loading ---------- */
+const loadBrands = guard(async () => { S.brands = pick(await api('brands', { action: 'list' }), 'brands'); renderBrands(); renderChannels(); });
+const loadChannels = guard(async () => { S.channels = pick(await api('channels', { action: 'list' }), 'channels'); renderChannels(); renderJobs(); });
+const loadJobs = guard(async () => { S.jobs = pick(await api('jobs', { action: 'list', limit: 50 }), 'jobs'); renderJobs(); });
+const loadPosts = guard(async () => { S.posts = pick(await api('posts', { action: 'list' }), 'posts'); renderQueue(); });
+async function boot() {
+  setupColab();
+  const q = new URLSearchParams(location.search);
+  if (q.get('connected')) { $('banner').append(h('div', { class: 'banner ok' }, q.get('connected') === 'drive' ? 'Google Drive jud gaya.' : 'YouTube channel jud gaya.')); history.replaceState(null, '', location.pathname); }
+  if (!pw()) return toast('Password chahiye. Page dobara kholo.', true);
+  await Promise.all([loadBrands(), loadChannels()]);
+  await Promise.all([loadJobs(), loadPosts()]);
+  refreshWorker();
+  setInterval(() => { if (!document.hidden) { loadJobs(); loadPosts(); } }, 10000);
+  setInterval(() => { if (!document.hidden) refreshWorker(); }, 15000);
+}
+boot();
+</script>
+</body></html>
