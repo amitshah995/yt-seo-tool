@@ -90,6 +90,8 @@ def get_job(jid):
 class FakeGroq:
     def __init__(self):
         self.calls = {"transcribe": 0, "pick": 0, "meta": 0, "roman": 0}
+        self.no_words = False
+        self.last_data = None
 
     def post(self, path, **kw):
         assert path == "/audio/transcriptions"
@@ -99,11 +101,17 @@ class FakeGroq:
         tmp = Path(TMP) / f"fake_{name}"
         tmp.write_bytes(data)
         dur = worker.probe_duration(tmp)
-        segs = []
+        self.last_data = kw["data"]
+        segs, words = [], []
         for k in range(int(dur // 3)):
-            segs.append({"start": k * 3.0, "end": k * 3.0 + 2.9,
-                         "text": f"यह एक परीक्षण वाक्य है नंबर {ci * 100 + k} जो काफी लंबा है", "no_speech_prob": 0.01})
-        return {"segments": segs}
+            toks = f"यह एक परीक्षण वाक्य है नंबर {ci * 100 + k} जो काफी लंबा है".split()
+            segs.append({"start": k * 3.0, "end": k * 3.0 + 2.9, "text": " ".join(toks), "no_speech_prob": 0.01})
+            for j, t in enumerate(toks):
+                words.append({"word": t, "start": k * 3.0 + j * 0.3, "end": k * 3.0 + j * 0.3 + 0.28})
+        res = {"segments": segs}
+        if not self.no_words and ("timestamp_granularities[]", "word") in kw["data"]:
+            res["words"] = words
+        return res
 
     def chat(self, system, user, **kw):
         if "Transliterate" in system:
@@ -152,7 +160,7 @@ def setUpModule():
                        capture_output=True)
         subprocess.run(PSQL + ["-d", "postgres", "-X", "-q", "-c", f"create database {DB}"], check=True,
                        capture_output=True)
-        for f in ("001_clip_jobs.sql", "002_brands_channels_posts.sql"):
+        for f in ("001_clip_jobs.sql", "002_brands_channels_posts.sql", "003_caption_style.sql"):
             subprocess.run(PSQL + ["-d", DB, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-f", str(REPO / "supabase" / f)],
                            check=True, capture_output=True)
         DB_OK = True
@@ -243,19 +251,114 @@ class TestText(unittest.TestCase):
         with self.assertRaises(ValueError):
             worker.parse_json("no json here")
 
-    def test_caption_chunks(self):
-        s = [{"start": 0, "end": 4, "text": "one two three four five six seven"},
-             {"start": 4, "end": 8, "text": "eight nine"},
-             {"start": 8, "end": 9, "text": "barely inside"}]
-        out = worker.caption_chunks(s, 0, 8.2)
-        self.assertTrue(all(len(c[2].split()) <= 5 for c in out))
-        self.assertEqual(" ".join(c[2] for c in out), "one two three four five six seven eight nine")  # 3rd: <50% overlap
-        starts = [c[0] for c in out]
-        self.assertEqual(starts, sorted(starts))
-        self.assertTrue(all(c[1] > c[0] for c in out))
-        # clip-relative
-        out2 = worker.caption_chunks(s, 4, 8)
-        self.assertAlmostEqual(out2[0][0], 0.0)
+    def test_clip_words_clip_relative(self):
+        segs_ = [{"start": 0, "end": 4, "text": "a b c d", "words": [
+                      {"word": "a", "start": 0.0, "end": 0.9}, {"word": "b", "start": 1.0, "end": 1.9},
+                      {"word": "c", "start": 2.0, "end": 2.9}, {"word": "d", "start": 3.0, "end": 3.9}]},
+                 {"start": 4, "end": 8, "text": "eight nine"}]  # words nahi: text se barabar baant
+        w = worker.clip_words(segs_, 2, 8)
+        self.assertEqual([x["word"] for x in w], ["c", "d", "eight", "nine"])
+        self.assertAlmostEqual(w[0]["start"], 0.0)          # clip-relative
+        self.assertTrue(all(x["end"] > x["start"] for x in w))
+        self.assertEqual([x["start"] for x in w], sorted(x["start"] for x in w))
+        self.assertAlmostEqual(w[2]["start"], 2.0)          # segment 4 se shuru, clip 2 se
+        self.assertEqual(worker.clip_words(segs_, 20, 30), [])
+
+    def test_seg_words_fallback_proportional(self):
+        w = worker.seg_words({"start": 10, "end": 12, "text": "aa bbbb"})
+        self.assertEqual(len(w), 2)
+        self.assertAlmostEqual(w[0]["start"], 10)
+        self.assertAlmostEqual(w[1]["end"], 12)
+        self.assertLess(w[0]["end"] - w[0]["start"], w[1]["end"] - w[1]["start"])  # lamba shabd zyada time
+        self.assertEqual(worker.seg_words({"start": 0, "end": 1, "text": "  "}), [])
+
+    def _words(self, n, step=0.4):
+        return [{"word": f"word{i}", "start": i * step, "end": i * step + step * 0.9} for i in range(n)]
+
+    def test_group_blocks_limits(self):
+        st = worker.caption_style_for({"caption_style": "hormozi"})
+        ws = [{**w, "text": w["word"]} for w in self._words(7)]
+        blocks = worker.group_blocks(ws, st)
+        self.assertTrue(all(len(b) <= st["max_words"] for b in blocks))
+        self.assertEqual([w["text"] for b in blocks for w in b], [w["text"] for w in ws])  # koi shabd gum nahi
+        one = worker.caption_style_for({"caption_style": "oneword"})
+        self.assertTrue(all(len(b) == 1 for b in worker.group_blocks(ws, one)))
+        # vaakya ka ant naya block shuru karta hai
+        ws2 = [{"text": t, "start": i * 0.3, "end": i * 0.3 + 0.2} for i, t in enumerate(["ek.", "do", "teen"])]
+        self.assertEqual([len(b) for b in worker.group_blocks(ws2, st)], [1, 2])
+        # lamba gap naya block
+        ws3 = [{"text": "a", "start": 0, "end": 0.2}, {"text": "b", "start": 2.0, "end": 2.2}]
+        self.assertEqual(len(worker.group_blocks(ws3, st)), 2)
+
+    def test_style_selection(self):
+        self.assertEqual(worker.caption_style_for({})["name"], "hormozi")
+        self.assertEqual(worker.caption_style_for({"caption_style": "nonsense"})["name"], "hormozi")
+        for name in worker.CAPTION_STYLES:
+            self.assertEqual(worker.caption_style_for({"caption_style": name})["name"], name)
+        native = worker.caption_style_for({"caption_script": "native", "language": "hi", "caption_style": "hormozi"})
+        self.assertEqual(native["font"], "Lohit Devanagari")
+        self.assertFalse(native["upper"])
+        self.assertEqual(worker.caption_style_for({"caption_script": "roman", "language": "hi"})["font"],
+                         "Montserrat ExtraBold")
+
+    def test_ass_word_highlight(self):
+        p = Path(tempfile.mkdtemp()) / "a.ass"
+        words = [{"word": "hello", "start": 0.0, "end": 0.5}, {"word": "{wor\\ld}", "start": 0.5, "end": 1.0},
+                 {"word": "  ", "start": 1.0, "end": 1.2}, {"word": "bye", "start": 1.2, "end": 1.6}]
+        st = worker.caption_style_for({"caption_style": "hormozi"})
+        n = worker.write_ass(p, words, st)
+        t = p.read_text(encoding="utf-8")
+        self.assertEqual(n, t.count("Dialogue:"))
+        self.assertEqual(n, 3)                                  # khali shabd skip, har shabd ka ek event
+        self.assertIn("PlayResX: 1080", t)
+        self.assertIn("PlayResY: 1920", t)
+        self.assertIn("Style: Default,Montserrat ExtraBold,104", t)
+        self.assertIn("HELLO", t)                               # hormozi uppercase
+        self.assertIn("(WORLD)", t)                             # { } escape, backslash hata
+        self.assertNotIn("{wor", t)
+        self.assertIn("\\alpha&HFF&", t)                        # reveal: na bole hue shabd chhupe
+        self.assertIn("\\c&H00E5FF&", t)                        # #FFE500 ASS BGR mein
+        ev = [l for l in t.splitlines() if l.startswith("Dialogue:")]
+        self.assertTrue(ev[0].startswith("Dialogue: 0,0:00:00.00,0:00:00.50"))
+        self.assertEqual(worker.ass_time(3725.5), "1:02:05.50")
+        self.assertEqual(worker.ass_time(59.999), "0:01:00.00")  # 60.00 nahi
+        self.assertEqual(worker.ass_time(-3), "0:00:00.00")
+
+    def test_ass_every_style_and_box(self):
+        words = self._words(6)
+        for name in worker.CAPTION_STYLES:
+            p = Path(tempfile.mkdtemp()) / f"{name}.ass"
+            st = worker.caption_style_for({"caption_style": name})
+            self.assertGreater(worker.write_ass(p, words, st), 0, name)
+            t = p.read_text(encoding="utf-8")
+            self.assertIn(f"Style: Default,{st['font']},{st['size']}", t)
+            if st["effect"] == "highlight":
+                self.assertIn("Style: Active,", t)
+                self.assertIn("\\rActive", t)
+            if st["effect"] == "pop":
+                self.assertIn("\\fscx108", t)
+        self.assertEqual(worker.write_ass(Path(tempfile.mkdtemp()) / "e.ass", [], st), 0)  # khali ok
+
+    def test_romanize_words(self):
+        words = [{"word": w, "start": i * 0.5, "end": i * 0.5 + 0.4, "seg": 0} for i, w in enumerate(["नमस्ते", "दोस्तों"])]
+        words.append({"word": "hello", "start": 5, "end": 5.4, "seg": 1})
+        with mock.patch.object(worker, "groq_chat_json") as g:
+            g.return_value = {"lines": ["namaste dosto"]}
+            out = worker.romanize_words(words)
+            self.assertEqual([w["word"] for w in out], ["namaste", "dosto", "hello"])
+            self.assertAlmostEqual(out[1]["start"], 0.5)        # shabd-ginti match: apna time
+            g.return_value = {"lines": ["namaste mere pyare dosto"]}  # ginti alag: time barabar baant
+            out = worker.romanize_words(words)
+            self.assertEqual([w["word"] for w in out], ["namaste", "mere", "pyare", "dosto", "hello"])
+            self.assertAlmostEqual(out[0]["start"], 0.0)
+            self.assertAlmostEqual(out[3]["end"], 0.9, places=2)
+            starts = [w["start"] for w in out]
+            self.assertEqual(starts, sorted(starts))
+            g.side_effect = RuntimeError("x")                   # error: original rehta hai
+            self.assertEqual([w["word"] for w in worker.romanize_words(words)], ["नमस्ते", "दोस्तों", "hello"])
+        with mock.patch.object(worker, "groq_chat_json") as g:
+            worker.romanize_words([{"word": "hello", "start": 0, "end": 1, "seg": 0}])
+            g.assert_not_called()
 
     def test_to_roman_paths(self):
         with mock.patch.object(worker, "groq_chat_json") as g:
@@ -275,15 +378,6 @@ class TestText(unittest.TestCase):
             g.return_value = {"lines": ["r1"]}
             worker.to_roman(["क", "ख", "ग"], batch=1)
             self.assertEqual(g.call_count, 3)  # batching
-
-    def test_ass(self):
-        p = Path(tempfile.mkdtemp()) / "a.ass"
-        worker.write_ass(p, [[0, 1.5, "hello {world}\nnext"], [1.5, 1.6, "  "]])
-        t = p.read_text()
-        self.assertIn("Dialogue: 0,0:00:00.00,0:00:01.50,Default,,0,0,0,,hello (world) next", t)
-        self.assertEqual(t.count("Dialogue:"), 1)  # khali text skip
-        self.assertIn("PlayResX: 1080", t)
-        self.assertEqual(worker.ass_time(3725.5), "1:02:05.50")
 
     def test_clean_metadata(self):
         m = worker.clean_metadata({"title": '"' + "word " * 40 + '"', "description": "d",
@@ -360,6 +454,29 @@ class TestAudioChunks(Base):
         self.assertGreater(segs_[-1]["end"], 80)
         self.assertLess(segs_[-1]["end"], 91)
         self.assertEqual(self.groq.calls["transcribe"], 3)
+        self.assertIn(("timestamp_granularities[]", "word"), self.groq.last_data)
+        self.assertTrue(all("words" in x and x["words"] for x in segs_))
+        w0 = segs_[-1]["words"][0]
+        self.assertGreaterEqual(w0["start"], segs_[-1]["start"] - 0.06)   # chunk offset jud gaya
+        self.assertGreater(w0["start"], 60)
+
+    def test_transcribe_without_words_and_400_fallback(self):
+        chunks = worker.extract_audio_chunks(self.drive / "ShortsTool/inbox/test.mp4", self.work)
+        self.groq.no_words = True
+        segs_ = worker.transcribe_chunks(chunks, "hi")
+        self.assertTrue(segs_ and all("words" not in x for x in segs_))   # words nahi: segment-timing
+        calls = []
+
+        def post(path, **kw):
+            calls.append(list(kw["data"]))
+            if ("timestamp_granularities[]", "word") in kw["data"]:
+                raise RuntimeError("Groq /audio/transcriptions 400: unsupported granularity")
+            return {"segments": [{"start": 0, "end": 2, "text": "ek do"}]}
+        with mock.patch.object(worker, "groq_post", side_effect=post):
+            out = worker.transcribe_chunks(chunks[:2], "hi")
+        self.assertEqual(len(out), 2)
+        self.assertEqual(len(calls), 3)                                  # 1st fail, retry, phir 2nd chunk seedha
+        self.assertNotIn(("timestamp_granularities[]", "word"), calls[-1])
 
     def test_no_audio_track(self):
         mute = Path(TMP) / "mute.mp4"
@@ -448,6 +565,21 @@ class TestPipeline(Base):
         self.assertEqual(self.groq.calls["pick"], calls_before["pick"])              # picks dobara nahi
         self.assertEqual(len(out["shorts"]), 3)
         self.assertTrue((folder / "short_02.mp4").is_file())
+
+    def test_caption_style_reaches_render(self):
+        jid = add_job(caption_style="pill", num_shorts=1)
+        seen = {}
+        orig = worker.write_ass
+
+        def spy(path, words, st, *a, **k):
+            seen["name"], seen["n"] = st["name"], len(words)
+            seen["font"] = st["font"]
+            return orig(path, words, st, *a, **k)
+        with mock.patch.object(worker, "write_ass", side_effect=spy):
+            self.run_loop()
+        self.assertEqual(get_job(jid)["status"], "done", get_job(jid).get("error"))
+        self.assertEqual(seen["name"], "pill")
+        self.assertGreater(seen["n"], 5)                 # asli word list, 5-word chunks nahi
 
     def test_full_job_crop(self):
         jid = add_job(layout="crop", num_shorts=2, caption_script="native", language="hi")
