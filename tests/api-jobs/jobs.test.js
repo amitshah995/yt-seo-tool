@@ -11,7 +11,7 @@ const jobs = (await import('../../api/jobs.js')).default;
 const brands = (await import('../../api/brands.js')).default;
 
 const COLS = {
-  clip_jobs: ['id', 'brand', 'project', 'source_path', 'num_shorts', 'language', 'caption_script', 'layout', 'brand_rules',
+  clip_jobs: ['id', 'brand', 'project', 'source_path', 'num_shorts', 'language', 'caption_script', 'caption_style', 'layout', 'brand_rules',
     'status', 'attempts', 'worker_id', 'locked_at', 'progress', 'error', 'output', 'created_at', 'updated_at'],
   brands: ['id', 'name', 'rules', 'created_at'],
   worker_heartbeat: ['worker_id', 'last_seen', 'info'],
@@ -134,20 +134,22 @@ test('create: happy path with defaults', async () => {
   assert.equal(j.language, 'hi');
   assert.equal(j.caption_script, 'roman');
   assert.equal(j.layout, 'blurfit');
+  assert.equal(j.caption_style, 'hormozi');
   assert.equal(j.project, 'ShortsTool');
   const post = db.calls.find(c => c.method === 'POST');
   assert.deepEqual(Object.keys(post.body).sort(),
-    ['brand', 'brand_rules', 'caption_script', 'language', 'layout', 'num_shorts', 'project', 'source_path']);
+    ['brand', 'brand_rules', 'caption_script', 'caption_style', 'language', 'layout', 'num_shorts', 'project', 'source_path']);
   assert.match(post.headers.Prefer, /return=representation/);
 });
 
 test('create: custom values, numeric string num_shorts, language lowercased', async () => {
   makeDb();
-  const r = await J({ ...okSource, project: 'Dr Ashish_Khare-1.0', num_shorts: '12', language: ' EN ', caption_script: 'native', layout: 'crop', brand_rules: 'koi guarantee nahi' });
+  const r = await J({ ...okSource, project: 'Dr Ashish_Khare-1.0', num_shorts: '12', language: ' EN ', caption_script: 'native', caption_style: 'pill', layout: 'crop', brand_rules: 'koi guarantee nahi' });
   assert.equal(r.code, 200);
   assert.equal(r.body.job.num_shorts, 12);
   assert.equal(r.body.job.language, 'en');
   assert.equal(r.body.job.layout, 'crop');
+  assert.equal(r.body.job.caption_style, 'pill');
   assert.equal(r.body.job.brand_rules, 'koi guarantee nahi');
   assert.equal(r.body.job.project, 'Dr Ashish_Khare-1.0');
 });
@@ -197,6 +199,7 @@ test('create: validation rejections (400, nothing written)', async () => {
     { ...okSource, language: 5 },
     { ...okSource, caption_script: 'latin' },
     { ...okSource, layout: 'stretch' },
+    { ...okSource, caption_style: 'neon' },
     { ...okSource, project: '..' },
     { ...okSource, project: '.' },
     { ...okSource, project: 'a/b' },
