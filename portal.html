@@ -420,12 +420,30 @@ function renderPlanner(box, j) {
           r.title = out.title; redo(); toast('Naya title aa gaya');
         } finally { ev.target.disabled = false; }
       }) }, 'AI title'),
-      h('button', { class: 'alt sm', onclick: () => { P.rows.splice(i, 1); redo(); } }, '×')))));
+      h('button', { class: 'alt sm', title: 'Lamba SEO description + FAQs + tags (purane SEO tool jaisa)', onclick: guard(async ev => { ev.target.disabled = true; ev.target.textContent = '...'; try { await fullSeo(r); toast(r.clip_name + ': Full SEO ready'); redo(); } finally { ev.target.disabled = false; } }) }, r.description ? 'Full SEO ✓' : 'Full SEO'),
+      h('button', { class: 'alt sm', onclick: () => { P.rows.splice(i, 1); redo(); } }, '×')),
+    r.description ? h('details', { class: 'c-seo', style: 'grid-column:1/-1;font-size:12px;color:#555' },
+      h('summary', null, 'Full SEO ready: ' + (r.seoInfo || '') + ', ' + (r.tags || []).length + ' tags (dekho/badlo)'),
+      h('textarea', { rows: 10, style: 'width:100%', oninput: e => { r.description = e.target.value; } }, r.description),
+      h('small', null, 'Tags: ' + (r.tags || []).join(', '))) : null)));
+  // Purane yt-seo-tool jaisa Full SEO: lamba description (5000 limit), FAQs, tags, hashtags + channel ki Knowledge
+  const fullSeo = async r => {
+    const s = shorts.find(x => x.clip_name === r.clip_name) || {}, b = brandById((chById(r.channel_id) || {}).brand_id) || S.brands.find(x => x.name === j.brand) || {};
+    const out = await api('shorts-seo', { full: true, channel_id: r.channel_id, transcript: [r.title, s.description || '', (s.hashtags || []).join(' ')].join('\n').trim(), brand: b.name || j.brand, rules: b.rules || '', language: j.language, roman: j.caption_script === 'roman', hook: s.hook || '' });
+    r.title = out.title; r.description = out.description; r.tags = out.tags; r.seoInfo = out.chars + ' chars' + (out.kb_used ? '' : ', knowledge khali');
+  };
+  box.append(h('p', null, h('button', { class: 'alt', onclick: guard(async ev => {
+    ev.target.disabled = true;
+    try {
+      for (const [n, r] of P.rows.entries()) { ev.target.textContent = 'Full SEO ' + (n + 1) + '/' + P.rows.length + '...'; await fullSeo(r); }
+      toast('Sab rows ka Full SEO ban gaya'); redo();
+    } finally { ev.target.disabled = false; ev.target.textContent = 'Sab rows: Full SEO'; }
+  }) }, 'Sab rows: Full SEO'), ' ', h('small', null, 'Har row ke liye ~30-60 sec lagte hain. Description 5000 limit tak, FAQs aur tags ke saath.')));
   box.append(h('p', null, h('button', { class: 'ok', onclick: guard(async ev => {
     const bad = P.rows.find(r => !r.title.trim()); if (bad) return toast(bad.clip_name + ' ka title khali hai', true);
     // Galat/na-maujood time (jaise DST ka chhuta ghanta) ko chup-chaap "turant" nahi banana: rok do
     const badTime = P.rows.find(r => r.when && !localInputToISO(r.when)); if (badTime) return toast(badTime.clip_name + ' ka date-time sahi nahi hai', true);
-    const items = P.rows.map(r => { const it = { clip_name: r.clip_name, channel_id: r.channel_id, privacy: r.privacy, title: r.title.trim() }; const iso = localInputToISO(r.when); if (iso) it.publish_at = iso; return it; });
+    const items = P.rows.map(r => { const it = { clip_name: r.clip_name, channel_id: r.channel_id, privacy: r.privacy, title: r.title.trim() }; if (r.description) { it.description = r.description; it.tags = r.tags || []; } const iso = localInputToISO(r.when); if (iso) it.publish_at = iso; return it; });
     if (!confirm(items.length + ' post queue mein daalun?')) return;
     ev.target.disabled = true;
     try { await api('posts', { action: 'enqueue', job_id: j.id, items }); P.rows = []; toast('Queue mein daal diya'); redo(); await loadPosts(); }
