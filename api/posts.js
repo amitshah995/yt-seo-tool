@@ -198,7 +198,7 @@ async function uploadPost(post, driveRow, ctx, deadline) {
     title: post.title, description: post.description, tags: post.tags,
     privacy: post.privacy, publishAt: post.publish_at,
   });
-  return uploadVideo({ accessToken: ytToken, fileId: file.id, size: file.size, resource, deadline });
+  return uploadVideo({ accessToken: ytToken, driveToken: ctx.drive, fileId: file.id, size: file.size, resource, deadline });
 }
 
 // ---------------- handler ----------------
