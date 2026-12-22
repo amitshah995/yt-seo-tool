@@ -429,7 +429,7 @@ function renderPlanner(box, j) {
   // Purane yt-seo-tool jaisa Full SEO: lamba description (5000 limit), FAQs, tags, hashtags + channel ki Knowledge
   const fullSeo = async r => {
     const s = shorts.find(x => x.clip_name === r.clip_name) || {}, b = brandById((chById(r.channel_id) || {}).brand_id) || S.brands.find(x => x.name === j.brand) || {};
-    const out = await api('shorts-seo', { full: true, channel_id: r.channel_id, transcript: [r.title, s.description || '', (s.hashtags || []).join(' ')].join('\n').trim(), brand: b.name || j.brand, rules: b.rules || '', language: j.language, roman: j.caption_script === 'roman', hook: s.hook || '' });
+    const out = await api('shorts-seo', { full: true, channel_id: r.channel_id, transcript: s.transcript ? (s.transcript + '\n\nTitle: ' + r.title).trim() : [r.title, s.description || '', (s.hashtags || []).join(' ')].join('\n').trim(), brand: b.name || j.brand, rules: b.rules || '', language: j.language, roman: j.caption_script === 'roman', hook: s.hook || '' });
     r.title = out.title; r.description = out.description; r.tags = out.tags; r.seoInfo = out.chars + ' chars' + (out.kb_used ? '' : ', knowledge khali');
   };
   box.append(h('p', null, h('button', { class: 'alt', onclick: guard(async ev => {

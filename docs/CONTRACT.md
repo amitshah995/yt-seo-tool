@@ -24,7 +24,7 @@ Poster (api/posts.js action=run) -> RPC `claim_next_post` -> Drive se mp4 -> You
   "folder": "ShortsTool/<job_id>",
   "shorts": [
     {"index": 1, "clip_name": "short_01", "file": "ShortsTool/<job_id>/short_01.mp4",
-     "start": 12.3, "end": 58.1, "duration": 45.8, "hook": "...",
+     "start": 12.3, "end": 58.1, "duration": 45.8, "hook": "...", "transcript": "clip mein bola gaya text (max 3000 chars)",
      "title": "...", "description": "...", "hashtags": ["#Shorts", "..."], "tags": ["..."]}
   ]
 }
@@ -37,6 +37,7 @@ Poster (api/posts.js action=run) -> RPC `claim_next_post` -> Drive se mp4 -> You
 - `/api/channels`: `{action:'list'}` -> channels (refresh_token_enc KABHI response mein nahi), `{action:'remove', id}`, `{action:'update', id, brand_id}`. GET `/api/oauth-start?kind=youtube|drive&brand_id=&p=<APP_PASSWORD>` -> Google consent redirect (access_type=offline, prompt=consent); GET `/api/oauth-callback` -> token exchange, encrypt, save, redirect `/portal.html?connected=...`
 - `/api/posts`: `{action:'enqueue', job_id, items:[{clip_name, channel_id, publish_at?, privacy?, title?, description?, tags?}]}` (title/description/tags default `clip_jobs.output.shorts[]` se), `{action:'list', job_id?, status?}`, `{action:'retry', id}`, `{action:'cancel', id}`, `{action:'run', max?}` (due posts upload karta hai; cron/worker/portal button isko call karega)
 - `/api/shorts-seo`: `{transcript, brand, rules, language, roman?, hook?}` -> `{title, description, hashtags, tags}`
+- `/api/shorts-seo` with `full:true` (+ `channel_id` uuid, optional `cmin`/`cmax`): purane SEO tool jaisa lamba description (FAQs + hashtags, max 4950 bytes), tags; channel ki Knowledge `yts_kb` se -> `{title, description, tags, hashtags, chars, bytes, kb_used}`
 
 ## Env vars (Vercel)
 `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `APP_PASSWORD`, `ANTHROPIC_API_KEY`, `MODEL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OAUTH_REDIRECT_URI`, `TOKEN_ENC_KEY` (32 bytes base64)

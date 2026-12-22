@@ -29,12 +29,12 @@ def secret(name, default=None):
 
 
 SUPABASE_URL = (secret("SUPABASE_URL") or "").rstrip("/")
-SUPABASE_KEY = secret("SUPABASE_SERVICE_KEY")
+SUPABASE_KEY = (secret("SUPABASE_SERVICE_KEY") or "").strip() or None
 GROQ_API_KEY = secret("GROQ_API_KEY")
 
 # Groq ke model ids (badal sakte ho; startup par check hota hai)
 WHISPER_MODEL = "whisper-large-v3-turbo"
-LLM_MODEL = "llama-3.3-70b-versatile"
+LLM_MODEL = secret("LLM_MODEL") or "openai/gpt-oss-120b"   # Colab Secret LLM_MODEL se badal sakte ho
 
 POLL_SECONDS = 30        # queue kitni der baad dobara dekhe
 MAX_ATTEMPTS = 3         # ek job max itni baar try hogi
@@ -113,7 +113,9 @@ class LeaseLost(Exception):
 
 
 def _sb_headers(extra=None):
-    h = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}", "Content-Type": "application/json"}
+    h = {"apikey": SUPABASE_KEY, "Content-Type": "application/json"}
+    if not (SUPABASE_KEY or "").startswith("sb_"):  # naye sb_secret_ keys JWT nahi hain: sirf apikey header
+        h["Authorization"] = f"Bearer {SUPABASE_KEY}"
     if extra:
         h.update(extra)
     return h
@@ -193,14 +195,21 @@ def groq_post(path, **kw):
 
 
 def groq_chat_json(system, user, max_tokens=1500, temperature=0.3):
-    res = groq_post("/chat/completions", json={
+    body = {
         "model": LLM_MODEL,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "temperature": temperature,
         "max_tokens": max_tokens,
         "response_format": {"type": "json_object"},
-    })
-    return parse_json(res["choices"][0]["message"]["content"])
+    }
+    if "gpt-oss" in LLM_MODEL:  # reasoning model: sochne ke tokens bhi max_tokens mein ginte hain
+        body["reasoning_effort"] = "low"
+        body["max_tokens"] = max_tokens + 2000
+    res = groq_post("/chat/completions", json=body)
+    content = (res["choices"][0]["message"].get("content") or "").strip()
+    if not content:
+        raise RuntimeError("AI ka jawab khali aaya (max_tokens kam pad gaye?)")
+    return parse_json(content)
 
 
 def check_models():
@@ -856,7 +865,9 @@ def process_job(job):
         os.replace(part, mp4_final)
         item = {"index": i, "clip_name": name, "file": f"{job['project']}/{jid}/{name}.mp4",
                 "start": round(p["start"], 2), "end": round(p["end"], 2),
-                "duration": round(p["end"] - p["start"], 2), "hook": p.get("hook", ""), **meta}
+                "duration": round(p["end"] - p["start"], 2), "hook": p.get("hook", ""),
+                # Portal ka "Full SEO" isi se lamba description banata hai (clip mein jo bola gaya)
+                "transcript": clip_text.strip()[:3000], **meta}
         write_json(meta_path, item)
         items.append(item)
 

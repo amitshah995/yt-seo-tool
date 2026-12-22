@@ -510,8 +510,9 @@ class TestPipeline(Base):
             self.assertEqual(it["index"], i)
             self.assertEqual(it["clip_name"], f"short_{i:02d}")
             self.assertEqual(it["file"], f"ShortsTool/{jid}/short_{i:02d}.mp4")
-            for k in ("start", "end", "duration", "hook", "title", "description", "hashtags", "tags"):
+            for k in ("start", "end", "duration", "hook", "transcript", "title", "description", "hashtags", "tags"):
                 self.assertIn(k, it)
+            self.assertTrue(it["transcript"].strip() and len(it["transcript"]) <= 3000)  # Full SEO isi se banta hai
             self.assertGreater(it["start"], prev_end)  # time order, overlap nahi
             prev_end = it["end"]
             self.assertIn("#Shorts", it["hashtags"])
